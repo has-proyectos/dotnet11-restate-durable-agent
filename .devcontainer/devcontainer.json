@@ -1,0 +1,9 @@
+{
+  "name": "NET 11 Durable AI Agent",
+  "image": "mcr.microsoft.com/dotnet/sdk:11.0",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:latest": {}
+  },
+  "forwardPorts":["8080", "9070", "9080"],
+  "postCreateCommand": "docker pull restatedev/restate:latest"
+}
