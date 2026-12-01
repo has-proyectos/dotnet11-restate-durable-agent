@@ -23,8 +23,8 @@ public class ContractReviewObject(IChatClient chatClient)
 
         // PASO 1 DURABLE: Si el servidor muere después de este bloque, Restate NO vuelve a llamar al LLM
         var assessment = await ctx.Run("llm-extract-risk", async () =>
-        {
-            ctx.Logger.LogInformation("[PASO 1] Invocando LLM (GitHub Models) para analizar riesgos de {Client}...", request.ClientName);
+        {            
+            ctx.Logger.LogInformation("[PASO 1] Invocando LLM local (Ollama qwen2.5:0.5b) para analizar riesgos de {Client}...", request.ClientName);
 
             var prompt = $"""
                 Analiza esta cláusula contractual y responde estrictamente en formato: SEVERIDAD|RESUMEN|RECOMENDACION
