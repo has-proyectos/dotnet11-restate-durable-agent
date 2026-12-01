@@ -7,9 +7,12 @@ using RestateAgentNet11.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+
 // Restate se comunica mediante HTTP/2 sin TLS (h2c)
 builder.WebHost.ConfigureKestrel(options =>
 {
+    options.Limits.MinRequestBodyDataRate = null;
     options.ListenAnyIP(9080, listenOptions =>
     {
         listenOptions.Protocols = HttpProtocols.Http2;
