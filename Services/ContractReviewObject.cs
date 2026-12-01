@@ -23,8 +23,8 @@ public class ContractReviewObject(IChatClient chatClient)
 
         // PASO 1 DURABLE: Si el servidor muere después de este bloque, Restate NO vuelve a llamar al LLM
         var assessment = await ctx.Run("llm-extract-risk", async () =>
-        {            
-            ctx.Logger.LogInformation("[PASO 1] Invocando LLM local (Ollama qwen2.5:0.5b) para analizar riesgos de {Client}...", request.ClientName);
+        {
+            ctx.Logger.LogInformation("\e[1;92m🟢 [PASO 1] Invocando LLM local (Ollama qwen2.5:0.5b) para analizar riesgos de {Client}...\e[0m", request.ClientName);
 
             var prompt = $"""
                 Analiza esta cláusula contractual y responde estrictamente en formato: SEVERIDAD|RESUMEN|RECOMENDACION
@@ -33,14 +33,13 @@ public class ContractReviewObject(IChatClient chatClient)
                 """;
 
             var response = await chatClient.GetResponseAsync(prompt);
-            var parts = response.Text.Split('|');           
+            var parts = response.Text.Split('|');
 
-             return new RiskAssessment(
+            return new RiskAssessment(
                 Severity: parts.Length > 0 ? parts[0].Trim() : "HIGH",
                 Summary: parts.Length > 1 ? parts[1].Trim() : response.Text,
                 Recommendation: parts.Length > 2 ? parts[2].Trim() : "Revisar con equipo legal"
             );
-
         });
 
         ctx.Set(RiskKey, assessment);
@@ -48,13 +47,13 @@ public class ContractReviewObject(IChatClient chatClient)
         ctx.Set(UpdatedAtKey, DateTimeOffset.UtcNow);
 
         // Pausa durable para simular caída abrupta del servidor
-        ctx.Logger.LogWarning("[CHECKPOINT GUARDADO] Presiona Ctrl+C ahora para matar el servidor y probar la resiliencia...");
+        ctx.Logger.LogWarning("\e[1;93m⚠️ [CHECKPOINT GUARDADO] Presiona Ctrl+C ahora para matar el servidor y probar la resiliencia...\e[0m");
         await ctx.Sleep(TimeSpan.FromSeconds(8));
 
         // PASO 2 DURABLE: Toma el estado persistido y genera el veredicto ejecutivo
         var verdict = await ctx.Run("llm-executive-verdict", async () =>
         {
-            ctx.Logger.LogInformation("[PASO 2] Recuperando estado previo y generando veredicto ejecutivo...");
+            ctx.Logger.LogInformation("\e[1;96m🔵 [PASO 2] Recuperando estado previo y generando veredicto ejecutivo...\e[0m");
 
             var prompt = $"Eres un Director Legal. Dado un riesgo {assessment.Severity} ({assessment.Summary}), emite un veredicto final (APROBAR / RECHAZAR / NEGOCIAR) en máximo 15 palabras.";
             var response = await chatClient.GetResponseAsync(prompt);
@@ -65,7 +64,7 @@ public class ContractReviewObject(IChatClient chatClient)
         ctx.Set(StageKey, "3_COMPLETED");
         ctx.Set(UpdatedAtKey, DateTimeOffset.UtcNow);
 
-        ctx.Logger.LogInformation("[COMPLETADO] Flujo finalizado y estado consolidado.");
+        ctx.Logger.LogInformation("\e[1;95m✅ [COMPLETADO] Flujo finalizado y estado consolidado.\e[0m");
 
         return new AgentWorkflowSnapshot(
             CurrentStage: "3_COMPLETED",
