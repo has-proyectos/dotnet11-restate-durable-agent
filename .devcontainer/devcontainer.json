@@ -6,5 +6,5 @@
   },
   "forwardPorts":[8080, 9070, 9080],  
   "postCreateCommand": "docker pull restatedev/restate:latest && docker pull ollama/ollama:latest",
-  "postStartCommand": "docker start restate ollama 2>/dev/null || (docker run -d --name restate --add-host=host.docker.internal:host-gateway -p 8080:8080 -p 9070:9070 -p 9071:9071 restatedev/restate:latest && docker run -d --name ollama -p 11434:11434 ollama/ollama:latest && sleep 3 && docker exec ollama ollama pull qwen2.5:0.5b)"
+  "postStartCommand": "docker start restate ollama 2>/dev/null || (docker run -d --name restate --add-host=host.docker.internal:host-gateway -p 8080:8080 -p 9070:9070 -p 9071:9071 restatedev/restate:latest && docker run -d --name ollama -p 11434:11434 ollama/ollama:latest && sleep 60 && docker exec ollama ollama pull qwen2.5:0.5b)"
 }
