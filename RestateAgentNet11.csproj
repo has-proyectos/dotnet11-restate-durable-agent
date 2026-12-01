@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Restate.Sdk" Version="0.5.*" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="*-*" />
+  </ItemGroup>
+</Project>
