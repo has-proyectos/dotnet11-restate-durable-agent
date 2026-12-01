@@ -1,5 +1,4 @@
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.Logging;
 using Restate.Sdk;
 using RestateAgentNet11.Contracts;
 
@@ -21,10 +20,10 @@ public class ContractReviewObject(IChatClient chatClient)
         ctx.Set(StageKey, "1_ANALYZING_RISK");
         ctx.Set(UpdatedAtKey, DateTimeOffset.UtcNow);
 
-        // PASO 1 DURABLE: Si el servidor muere después de este bloque, Restate NO vuelve a llamar al LLM
+        // PASO 1 DURABLE
         var assessment = await ctx.Run("llm-extract-risk", async () =>
         {
-            ctx.Logger.LogInformation("\e[1;92m🟢 [PASO 1] Invocando LLM local (Ollama qwen2.5:0.5b) para analizar riesgos de {Client}...\e[0m", request.ClientName);
+            WriteHighlightedLog($" 🟢 [PASO 1] Invocando LLM local (Ollama qwen2.5:0.5b) para {request.ClientName}... ");
 
             var prompt = $"""
                 Analiza esta cláusula contractual y responde estrictamente en formato: SEVERIDAD|RESUMEN|RECOMENDACION
@@ -36,9 +35,9 @@ public class ContractReviewObject(IChatClient chatClient)
             var parts = response.Text.Split('|');
 
             return new RiskAssessment(
-                Severity: parts.Length > 0 ? parts[0].Trim() : "HIGH",
-                Summary: parts.Length > 1 ? parts[1].Trim() : response.Text,
-                Recommendation: parts.Length > 2 ? parts[2].Trim() : "Revisar con equipo legal"
+                Severity: parts.ElementAtOrDefault(0)?.Trim() ?? "HIGH",
+                Summary: parts.ElementAtOrDefault(1)?.Trim() ?? response.Text,
+                Recommendation: parts.ElementAtOrDefault(2)?.Trim() ?? "Revisar con equipo legal"
             );
         });
 
@@ -46,14 +45,18 @@ public class ContractReviewObject(IChatClient chatClient)
         ctx.Set(StageKey, "2_AWAITING_FINAL_DECISION");
         ctx.Set(UpdatedAtKey, DateTimeOffset.UtcNow);
 
-        // Pausa durable para simular caída abrupta del servidor
-        ctx.Logger.LogWarning("\e[1;93m⚠️ [CHECKPOINT GUARDADO] Presiona Ctrl+C ahora para matar el servidor y probar la resiliencia...\e[0m");
-        await ctx.Sleep(TimeSpan.FromSeconds(8));
+        // Pausa durable: Restate suspende el proceso y guarda el estado, al envolver el log en ctx.Run, solo se imprime una vez y nunca en replay
+        await ctx.Run("log-checkpoint", () =>
+        {
+            WriteHighlightedLog(" ⚠️ [CHECKPOINT GUARDADO] Invocación suspendida (o mata el proceso con Ctrl+C)... ");
+            return Task.CompletedTask;
+        });
+        await ctx.Sleep(TimeSpan.FromSeconds(8));        
 
-        // PASO 2 DURABLE: Toma el estado persistido y genera el veredicto ejecutivo
+        // PASO 2 DURABLE
         var verdict = await ctx.Run("llm-executive-verdict", async () =>
         {
-            ctx.Logger.LogInformation("\e[1;96m🔵 [PASO 2] Recuperando estado previo y generando veredicto ejecutivo...\e[0m");
+            WriteHighlightedLog(" 🔵 [PASO 2] Recuperando estado previo y generando veredicto ejecutivo... ");
 
             var prompt = $"Eres un Director Legal. Dado un riesgo {assessment.Severity} ({assessment.Summary}), emite un veredicto final (APROBAR / RECHAZAR / NEGOCIAR) en máximo 15 palabras.";
             var response = await chatClient.GetResponseAsync(prompt);
@@ -64,7 +67,7 @@ public class ContractReviewObject(IChatClient chatClient)
         ctx.Set(StageKey, "3_COMPLETED");
         ctx.Set(UpdatedAtKey, DateTimeOffset.UtcNow);
 
-        ctx.Logger.LogInformation("\e[1;95m✅ [COMPLETADO] Flujo finalizado y estado consolidado.\e[0m");
+        WriteHighlightedLog(" ✅ [COMPLETADO] Flujo finalizado y estado consolidado en Restate. ");
 
         return new AgentWorkflowSnapshot(
             CurrentStage: "3_COMPLETED",
@@ -83,4 +86,14 @@ public class ContractReviewObject(IChatClient chatClient)
         FinalVerdict: await ctx.Get(VerdictKey),
         LastUpdatedUtc: await ctx.Get(UpdatedAtKey)
     );
+
+    private static void WriteHighlightedLog(string message)
+    {
+        Console.BackgroundColor = ConsoleColor.DarkGray;
+        Console.ForegroundColor = ConsoleColor.White;
+        Console.WriteLine();
+        Console.WriteLine(message);
+        Console.ResetColor();
+        Console.WriteLine();
+    }
 }
