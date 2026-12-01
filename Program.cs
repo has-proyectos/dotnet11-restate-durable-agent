@@ -16,15 +16,13 @@ builder.WebHost.ConfigureKestrel(options =>
     });
 });
 
-var githubToken = Environment.GetEnvironmentVariable("GITHUB_TOKEN")
-    ?? throw new InvalidOperationException("GITHUB_TOKEN no encontrado.");
-
-var endpoint = new Uri("https://models.github.ai/inference");
+// Cliente de IA local 100% autónomo (Ollama compatible con OpenAI, cero tokens)
+var ollamaEndpoint = new Uri("http://localhost:11434/v1");
 
 IChatClient chatClient = new OpenAIClient(
-    new ApiKeyCredential(githubToken),
-    new OpenAIClientOptions { Endpoint = endpoint }
-).GetChatClient("openai/gpt-4o-mini").AsIChatClient();
+    new ApiKeyCredential("ollama"),
+    new OpenAIClientOptions { Endpoint = ollamaEndpoint }
+).GetChatClient("qwen2.5:0.5b").AsIChatClient();
 
 builder.Services.AddSingleton(chatClient);
 builder.Services.AddRestate(restate =>
