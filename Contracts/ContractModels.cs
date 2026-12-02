@@ -1,20 +1,27 @@
 namespace RestateAgentNet11.Contracts;
 
-public record ClauseAnalysisRequest(
+public record ContractBatchRequest(
     string ClientName,
-    string ClauseText
+    List<string> Clauses,
+    bool SimulateAiGlitchOnClause3 = true
 );
 
-public record RiskAssessment(
+public record ClauseResult(
+    int Index,
+    string ClauseText,
     string Severity,
     string Summary,
-    string Recommendation
+    string Status // "COMPLETED" | "FAILED_RETRYING"
 );
 
 public record AgentWorkflowSnapshot(
     string CurrentStage,
     string ClientName,
-    RiskAssessment? Assessment,
+    int TotalClauses,
+    int CompletedClauses,
+    List<ClauseResult> Results,
     string? FinalVerdict,
+    string? LastEventMessage,
     DateTimeOffset LastUpdatedUtc
 );
+
