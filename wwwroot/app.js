@@ -13,7 +13,7 @@ async function startBatch() {
   isCrashed = false;
   document.getElementById('verdictBox').style.display = 'none';
   document.getElementById('btnRun').disabled = true;
-  setAlert('⏳ Ejecutando 5 cláusulas en paralelo... (La Cláusula #3 simulará un fallo de IA y Restate la recuperará)', 'warn');
+  setAlert('⏳ Ejecutando auditoría durable... (La Cláusula #3 simulará un fallo de IA y Restate la recuperará)', 'warn');
 
   if (poller) clearInterval(poller);
   poller = setInterval(() => pollStatus(id), 1000);
@@ -74,15 +74,22 @@ function renderSnapshot(data) {
   }
 
   const list = document.getElementById('clauseList');
-  list.innerHTML = (data.results || []).map(r => `
-    <div class="clause-item ${r.status === 'COMPLETED' ? 'done' : ''}">
-      <div>
-        <div style="font-weight:600; font-size:0.88rem;">Cláusula #${r.index}: ${r.clauseText}</div>
-        <div style="font-size:0.82rem; color:#475569; margin-top:0.2rem;">${r.summary}</div>
+  list.innerHTML = (data.results || []).map(r => {
+    const cleanText = r.clauseText.replace(/^\d+\.\s*/, '');
+    return `
+      <div class="clause-item ${r.status === 'COMPLETED' ? 'done' : ''}" style="flex-direction:column; align-items:flex-start; gap:0.45rem;">
+        <div style="font-weight:700; font-size:0.9rem; color:#0f172a; width:100%;">
+          Cláusula #${r.index}: ${cleanText}
+        </div>
+        <div>
+          <span class="pill ${r.severity}">Severidad: ${r.severity}</span>
+        </div>
+        <div style="font-size:0.85rem; color:#334155; width:100%; word-wrap:break-word;">
+          <strong>Justificación:</strong> ${r.summary}
+        </div>
       </div>
-      <span class="pill ${r.severity}">${r.severity}</span>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 
   if (data.finalVerdict) {
     const vbox = document.getElementById('verdictBox');

@@ -9,7 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
-
+builder.Logging.AddFilter("Restate.Invocation", LogLevel.Warning);
 
 builder.WebHost.ConfigureKestrel(options =>
 {
@@ -45,6 +45,7 @@ builder.Services.AddRestate(restate =>
 builder.Services.AddHttpClient("RestateIngress", client =>
 {
     client.BaseAddress = new Uri("http://localhost:8080");
+    client.Timeout = TimeSpan.FromMinutes(5);
 });
 
 var app = builder.Build();
@@ -52,7 +53,7 @@ var app = builder.Build();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-// Endpoints puente para el Demo Visual (Batch de 5 cláusulas + Polling de estado)
+// Endpoints puente para el Demo Visual
 app.MapPost("/api/demo/evaluate/{contractId}", async (string contractId, HttpRequest req, IHttpClientFactory factory) =>
 {
     var client = factory.CreateClient("RestateIngress");

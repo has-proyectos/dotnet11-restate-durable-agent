@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.Extensions.AI;
 using Restate.Sdk;
 using RestateAgentNet11.Contracts;
@@ -15,100 +16,119 @@ public class ContractReviewObject(IChatClient chatClient)
     private static readonly StateKey<string> EventMsgKey = new("last_event_msg");
     private static readonly StateKey<DateTimeOffset> UpdatedAtKey = new("updated_at");
 
-    // Contador en memoria para simular que la IA falla en el 1er intento de la Cláusula 3 y triunfa en el reintento
-    private static int _clause3Attempts = 0;
+    private static readonly ConcurrentDictionary<string, int> Clause3Attempts = new();
 
     [Handler]
     public async Task<AgentWorkflowSnapshot> EvaluateContractBatch(ObjectContext ctx, ContractBatchRequest request)
     {
-        _clause3Attempts = 0;
         var total = request.Clauses.Count;
-        var initialList = request.Clauses
-            .Select((c, i) => new ClauseResult(i + 1, c, "PENDING", "Esperando inferencia...", "PROCESSING"))
+        var currentResults = request.Clauses
+            .Select((c, i) => new ClauseResult(i + 1, c, "PENDING", "En cola de análisis...", "PROCESSING"))
             .ToList();
 
         ctx.Set(ClientKey, request.ClientName);
         ctx.Set(TotalKey, total);
-        ctx.Set(ResultsKey, initialList);
-        ctx.Set(StageKey, "1_PARALLEL_AI_ANALYSIS");
-        ctx.Set(EventMsgKey, $"Iniciando análisis paralelo de {total} cláusulas con Ollama...");
+        ctx.Set(ResultsKey, currentResults.ToList());
+        ctx.Set(StageKey, "1_AI_CLAUSE_ANALYSIS");
+        ctx.Set(EventMsgKey, $"Iniciando evaluación durable de {total} cláusulas con Ollama...");
         ctx.Set(UpdatedAtKey, DateTimeOffset.UtcNow);
 
-        // FAN-OUT PARALELO: Ejecuta las 5 cláusulas concurrentemente en bloques durables independientes
-        var tasks = request.Clauses.Select(async (clause, index) =>
+        for (int i = 0; i < total; i++)
         {
-            int clauseNum = index + 1;
+            int clauseNum = i + 1;
+            string clause = request.Clauses[i];
 
-            return await ctx.Run($"analyze-clause-{clauseNum}", async () =>
+            var result = await ctx.Run($"analyze-clause-{clauseNum}", async () =>
             {
-                // Simulación de fallo transitorio de IA en la Cláusula #3 (primer intento)
-                if (request.SimulateAiGlitchOnClause3 && clauseNum == 3 && Interlocked.Increment(ref _clause3Attempts) == 1)
+                if (request.SimulateAiGlitchOnClause3 && clauseNum == 3 && Clause3Attempts.AddOrUpdate(ctx.Key, 1, (_, c) => c + 1) == 1)
                 {
-                    WriteHighlightedLog($" 🔴 [FALLO IA - CLÁUSULA #{clauseNum}] Timeout/Error simulado del LLM. Restate reintentará solo este bloque... ");
+                    WriteHighlightedLog($" 🔴 [FALLO IA - CLÁUSULA #{clauseNum}] Timeout simulado del LLM. Restate reintentará solo este bloque... ");
                     throw new HttpRequestException($"Simulated LLM Inference Timeout on Clause #{clauseNum}");
                 }
 
                 WriteHighlightedLog($" 🟢 [CLÁUSULA #{clauseNum}/{total}] Invocando Ollama (qwen2.5:0.5b)... ");
 
+                // Prompt One-Shot optimizado para modelos pequeños (0.5B)
                 var prompt = $"""
-                    Analiza esta cláusula contractual y responde estrictamente en formato: SEVERIDAD|RESUMEN
-                    Donde SEVERIDAD sea LOW, MEDIUM o CRITICAL. Máximo 12 palabras en RESUMEN.
+                    Clasifica el riesgo legal para el cliente como CRITICAL, MEDIUM o LOW y explica brevemente por qué.
+                    Ejemplo: CRITICAL - Exime de responsabilidad al proveedor dejando desprotegido al cliente.
                     Cláusula: {clause}
+                    Respuesta:
                     """;
 
-                var response = await chatClient.GetResponseAsync(prompt);
-                var parts = response.Text.Split('|');
+                var options = new ChatOptions { MaxOutputTokens = 40, Temperature = 0.1f };
+                var response = await chatClient.GetResponseAsync(prompt, options);
+                var raw = response.Text.Replace("Respuesta:", "").Trim();
+
+                string severity = raw.StartsWith("CRITICAL", StringComparison.OrdinalIgnoreCase) ? "CRITICAL"
+                                : raw.StartsWith("MEDIUM", StringComparison.OrdinalIgnoreCase) ? "MEDIUM"
+                                : raw.StartsWith("LOW", StringComparison.OrdinalIgnoreCase) ? "LOW"
+                                : "HIGH";
+
+                // Limpia la palabra de severidad del inicio para dejar solo la justificación limpia
+                var summary = raw
+                    .Replace("CRITICAL", "", StringComparison.OrdinalIgnoreCase)
+                    .Replace("MEDIUM", "", StringComparison.OrdinalIgnoreCase)
+                    .Replace("LOW", "", StringComparison.OrdinalIgnoreCase)
+                    .TrimStart(' ', '-', ':', '|', '.');
+
+                if (string.IsNullOrWhiteSpace(summary))
+                    summary = "Cláusula con impacto contractual directo que requiere revisión legal.";
 
                 return new ClauseResult(
                     Index: clauseNum,
                     ClauseText: clause,
-                    Severity: parts.ElementAtOrDefault(0)?.Trim() ?? "HIGH",
-                    Summary: parts.ElementAtOrDefault(1)?.Trim() ?? response.Text.Trim(),
+                    Severity: severity,
+                    Summary: char.ToUpper(summary[0]) + summary[1..],
                     Status: "COMPLETED"
                 );
             });
-        }).ToList();
 
-        // FAN-IN: Espera a que las 5 cláusulas durables terminen (con reintentos automáticos si alguna falló)
-        var completedResults = (await Task.WhenAll(tasks)).OrderBy(r => r.Index).ToList();
+            currentResults[i] = result;
+            ctx.Set(ResultsKey, currentResults.ToList());
+            ctx.Set(EventMsgKey, $"Procesadas {clauseNum}/{total} cláusulas (Checkpoint #{clauseNum} guardado en Restate)...");
+            ctx.Set(UpdatedAtKey, DateTimeOffset.UtcNow);
+        }
 
-        ctx.Set(ResultsKey, completedResults);
         ctx.Set(StageKey, "2_CHECKPOINT_SAVED");
-        ctx.Set(EventMsgKey, $"✅ {total}/{total} cláusulas guardadas en Restate. Pausa durable (10s) para probar caída de servidor .NET...");
+        ctx.Set(EventMsgKey, $"✅ {total}/{total} cláusulas guardadas en Restate. Pausa durable (30s) para probar caída de servidor .NET...");
         ctx.Set(UpdatedAtKey, DateTimeOffset.UtcNow);
 
         await ctx.Run("log-checkpoint", () =>
         {
-            WriteHighlightedLog(" ⚠️ [CHECKPOINT GUARDADO] 5/5 cláusulas persistidas. Puedes matar el servidor .NET ahora... ");
+            WriteHighlightedLog($" ⚠️ [CHECKPOINT GUARDADO] {total}/{total} cláusulas persistidas. Puedes matar el servidor .NET ahora... ");
             return Task.CompletedTask;
         });
 
-        // Pausa durable de 10s para permitir simular caída abrupta del proceso .NET
-        await ctx.Sleep(TimeSpan.FromSeconds(50));
+        await ctx.Sleep(TimeSpan.FromSeconds(30));
 
         // PASO FINAL DURABLE: Consolidar veredicto ejecutivo
         var verdict = await ctx.Run("llm-executive-verdict", async () =>
         {
             WriteHighlightedLog(" 🔵 [VEREDICTO FINAL] Generando dictamen ejecutivo consolidado... ");
-            var criticalCount = completedResults.Count(r => r.Severity.Contains("CRITICAL", StringComparison.OrdinalIgnoreCase));
-            var prompt = $"Eres Director Legal. De {total} cláusulas evaluadas, {criticalCount} son críticas. Emite un veredicto ejecutivo (APROBAR / RECHAZAR / NEGOCIAR) en máximo 15 palabras.";
-            var response = await chatClient.GetResponseAsync(prompt);
+            var highRiskCount = currentResults.Count(r => r.Severity is "CRITICAL" or "HIGH");
+            var prompt = $"""
+                Actúa como Director Legal de {request.ClientName}. Ya se auditaron las {total} cláusulas del contrato y se detectaron {highRiskCount} cláusulas de alto riesgo.
+                Redacta el dictamen ejecutivo final empezando con RECHAZAR CONTRATO o NEGOCIAR CLÁUSULAS en máximo 18 palabras:
+                """;
+            var options = new ChatOptions { MaxOutputTokens = 45, Temperature = 0.1f };
+            var response = await chatClient.GetResponseAsync(prompt, options);
             return response.Text.Trim();
         });
 
         ctx.Set(VerdictKey, verdict);
         ctx.Set(StageKey, "3_COMPLETED");
-        ctx.Set(EventMsgKey, " Auditoría completa finalizada y consolidada en estado durable.");
+        ctx.Set(EventMsgKey, "Auditoría completa finalizada y consolidada en estado durable.");
         ctx.Set(UpdatedAtKey, DateTimeOffset.UtcNow);
 
-        WriteHighlightedLog(" ✅ [COMPLETADO] Auditoría de 5 cláusulas finalizada con éxito. ");
+        WriteHighlightedLog($" ✅ [COMPLETADO] Auditoría de {total} cláusulas finalizada con éxito. ");
 
         return new AgentWorkflowSnapshot(
             CurrentStage: "3_COMPLETED",
             ClientName: request.ClientName,
             TotalClauses: total,
-            CompletedClauses: completedResults.Count,
-            Results: completedResults,
+            CompletedClauses: currentResults.Count,
+            Results: currentResults,
             FinalVerdict: verdict,
             LastEventMessage: "Auditoría completa finalizada.",
             LastUpdatedUtc: DateTimeOffset.UtcNow
