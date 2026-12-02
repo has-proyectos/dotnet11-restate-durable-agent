@@ -1,7 +1,5 @@
 # 🛡️ Durable AI Agent en .NET 11 + Restate + Ollama (Zero-Config)
 
-[![Open in GitHub Codespaces](https://github.com)](https://codespaces.new)
-
 Implementación de referencia de un **Agente de IA con Ejecución Durable (*Durable Execution*)** construido con **.NET 11 (Preview)**, **Restate SDK** y **Ollama (`qwen2.5:0.5b`)** corriendo 100% local y sin dependencias de APIs externas ni tokens.
 
 Este proyecto demuestra cómo reemplazar arquitecturas distribuidas complejas (colas externas, Redis para estado, patrones *Outbox* y *Sagas* manuales) por **Virtual Objects** resilientes capaces de sobrevivir a fallos parciales de inferencia LLM y caídas abruptas del proceso .NET sin perder progreso ni repetir llamadas costosas.
