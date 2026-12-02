@@ -84,7 +84,7 @@ public class ContractReviewObject(IChatClient chatClient)
         });
 
         // Pausa durable de 10s para permitir simular caída abrupta del proceso .NET
-        await ctx.Sleep(TimeSpan.FromSeconds(10));
+        await ctx.Sleep(TimeSpan.FromSeconds(50));
 
         // PASO FINAL DURABLE: Consolidar veredicto ejecutivo
         var verdict = await ctx.Run("llm-executive-verdict", async () =>

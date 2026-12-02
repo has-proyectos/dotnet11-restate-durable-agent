@@ -8,6 +8,8 @@ using RestateAgentNet11.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
+builder.Logging.AddFilter("System.Net.Http.HttpClient", LogLevel.Warning);
+
 
 builder.WebHost.ConfigureKestrel(options =>
 {
