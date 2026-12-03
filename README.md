@@ -8,22 +8,9 @@ Este proyecto demuestra cómo reemplazar arquitecturas distribuidas complejas (c
 
 ## 🏗️ Arquitectura del Sistema
 
-```text
-┌───────────────────────────┐      HTTP/1.1 (9085)      ┌──────────────────────────────────┐
-│  Demo Visual & Chaos UI   │ ────────────────────────► │       ASP.NET Core (.NET 11)     │
-│  (wwwroot/index.html)     │                           │  - Proxy Ingress & Chaos API     │
-└───────────────────────────┘                           │  - Auto-Registro en Restate      │
-                                                        └────────────────┬─────────────────┘
-                                                                         │ HTTP/2 (h2c :9080)
-                                                                         ▼
-┌───────────────────────────┐      HTTP/1.1 (11434)     ┌──────────────────────────────────┐
-│   Ollama Local Runtime    │ ◄──────────────────────── │          Restate Server          │
-│   Modelo: qwen2.5:0.5b    │   ctx.Run("clause-N")     │  - Journal Determinista          │
-│   (100% Offline / Gratis) │                           │  - Virtual Object State (KV)     │
-└───────────────────────────┘                           │  - Reintentos & Timers Durables  │
-                                                        └──────────────────────────────────┘
-```
 
+
+![Arquitectura](./images/arquitectura-restate.jpg)
 
 
 
