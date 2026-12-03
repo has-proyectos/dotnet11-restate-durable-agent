@@ -16,7 +16,7 @@ Este proyecto demuestra cómo reemplazar arquitecturas distribuidas complejas (c
 
 ### Decisiones Clave de Ingeniería
 * **Checkpoints Granulares (`ctx.Run`):** Cada cláusula evaluada por el LLM se encapsula en un bloque durable independiente. Si falla la inferencia en la Cláusula #3, Restate reintenta **únicamente** ese bloque sin volver a ejecutar las cláusulas #1 y #2.
-* **Estado Persistido sin Base de Datos Externa (`ctx.Set` / `ctx.Get`):** El progreso (`1/5` → `5/5`), severidades y veredicto ejecutivo viven dentro del *Virtual Object* de Restate con concurrencia aislada por clave de contrato (`ctx.Key`).
+* **Estado Persistido sin Base de Datos Externa (`ctx.Set` / `ctx.Get`):** El progreso (`1/N` → `N/N`), severidades y veredicto ejecutivo viven dentro del *Virtual Object* de Restate con concurrencia aislada por clave de contrato (`ctx.Key`).
 * **Optimización de Inferencia LLM en CPU (`MaxOutputTokens` & *One-Shot Prompting*):** Se acotó la generación a `MaxOutputTokens = 35–45` con `Temperature = 0.1f` y ejemplos *One-Shot* deterministas, reduciendo la latencia por cláusula en más de un 75% en entornos sin GPU y evitando alucinaciones de formato.
 * **Abstracción Agnóstica del Proveedor IA (`Microsoft.Extensions.AI`):** El agente depende exclusivamente de la interfaz estándar `IChatClient`, permitiendo migrar de Ollama local hacia OpenAI, Azure OpenAI o Anthropic sin alterar una sola línea de la lógica durable.
 * **Auto-Registro de Despliegue (*Self-Registration*):** Al iniciar Kestrel en HTTP/2 (`h2c`), la aplicación .NET se auto-registra automáticamente contra la Admin API de Restate (`:9070/deployments`), eliminando pasos manuales de configuración.
