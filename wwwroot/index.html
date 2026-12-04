@@ -48,7 +48,7 @@
   <div class="container">
     <div class="header">
       <div>
-        <h1>Agente de IA Paralelo y Resiliente (5 Cláusulas)</h1>
+        <h1>Agente de IA Paralelo y Resiliente</h1>
         <p>.NET 11 + Restate Virtual Objects (Fan-out / Fan-in) + Ollama Local</p>
       </div>
       <span class="badge">Chaos & Recovery Ready</span>
@@ -66,8 +66,8 @@
         </div>
       </div>
 
-      <label for="clausesInput">5 Cláusulas Contractuales (1 por línea - se ejecutan en paralelo con <code>Task.WhenAll</code>)</label>
-      <textarea id="clausesInput" rows="5">1. El proveedor queda exento de toda responsabilidad por pérdida de datos o brechas de seguridad.
+      <label for="clausesInput">Cláusulas Contractuales (1 por línea - se ejecutan en paralelo con <code>Task.WhenAll</code>)</label>
+      <textarea id="clausesInput">1. El proveedor queda exento de toda responsabilidad por pérdida de datos o brechas de seguridad.
 2. El proveedor podrá aumentar las tarifas hasta un 40% sin previo aviso al cliente.
 3. Todo el código fuente desarrollado pasará a ser propiedad intelectual exclusiva del proveedor.
 4. El soporte técnico tendrá un tiempo máximo de respuesta de 4 horas para incidentes críticos.
@@ -79,7 +79,7 @@
       </label>
 
       <div class="btn-row">
-        <button id="btnRun" class="btn-primary" onclick="startBatch()">▶ Evaluar 5 Cláusulas en Paralelo</button>
+        <button id="btnRun" class="btn-primary" onclick="startBatch()">▶ Evaluar Cláusulas en Paralelo</button>
         <button id="btnCrash" class="btn-danger" onclick="crashServer()">💥 Matar Servidor .NET</button>
       </div>
     </div>
@@ -90,7 +90,7 @@
         <span id="stageBadge" class="badge">NOT_STARTED</span>
       </div>
 
-      <div id="statusAlert" class="alert">Esperando ejecución. Presiona "Evaluar 5 Cláusulas en Paralelo" para iniciar.</div>
+      <div id="statusAlert" class="alert">Esperando ejecución. Presiona "Evaluar Cláusulas en Paralelo" para iniciar.</div>
 
       <div id="clauseList" class="clause-grid"></div>
 
