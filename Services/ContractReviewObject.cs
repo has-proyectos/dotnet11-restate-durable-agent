@@ -43,7 +43,7 @@ public class ContractReviewObject(IChatClient chatClient)
                 if (request.SimulateAiGlitchOnClause3 && clauseNum == 3 && Clause3Attempts.AddOrUpdate(ctx.Key, 1, (_, c) => c + 1) == 1)
                 {
                     WriteHighlightedLog($" 🔴 [FALLO IA - CLÁUSULA #{clauseNum}] Timeout simulado del LLM. Restate reintentará solo este bloque... ");
-                    throw new HttpRequestException($"Simulated LLM Inference Timeout on Clause #{clauseNum}");
+                    throw new HttpRequestException($"Tiempo de espera de LLM simulado en la cláusula #{clauseNum}");
                 }
 
                 WriteHighlightedLog($" 🟢 [CLÁUSULA #{clauseNum}/{total}] Invocando Ollama (qwen2.5:0.5b)... ");
