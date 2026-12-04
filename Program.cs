@@ -1,9 +1,12 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.AI;
 using OpenAI;
 using Restate.Sdk.Hosting;
 using RestateAgentNet11.Services;
+
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,7 +36,13 @@ var ollamaEndpoint = new Uri("http://localhost:11434/v1");
 
 IChatClient chatClient = new OpenAIClient(
     new ApiKeyCredential("ollama"),
-    new OpenAIClientOptions { Endpoint = ollamaEndpoint }
+    new OpenAIClientOptions
+    {
+        Endpoint = ollamaEndpoint,
+        NetworkTimeout = TimeSpan.FromMinutes(5),
+        // Delegamos los reintentos 100% a Restate para evitar tormentas de reintentos en memoria
+        RetryPolicy = new ClientRetryPolicy(maxRetries: 0)
+    }
 ).GetChatClient("qwen2.5:0.5b").AsIChatClient();
 
 builder.Services.AddSingleton(chatClient);
