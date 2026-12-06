@@ -22,6 +22,7 @@ Este proyecto demuestra cómo reemplazar arquitecturas distribuidas complejas (c
 * **Auto-Registro de Despliegue (*Self-Registration*):** Al iniciar Kestrel en HTTP/2 (`h2c`), la aplicación .NET se auto-registra automáticamente contra la Admin API de Restate (`:9070/deployments`), eliminando pasos manuales de configuración.
 * **Chaos Engineering Integrado:** Incluye un endpoint `/api/demo/crash` (`💥 Matar Servidor .NET`) para demostrar recuperación automática ante caídas reales del proceso en mitad de una ejecución.
 * **Cero Fricción (*Zero-Config*):** Mediante `.devcontainer/devcontainer.json`, GitHub Codespaces levanta automáticamente Docker-in-Docker, Restate Server, Ollama y descarga el modelo ligero `qwen2.5:0.5b` (397 MB).
+* **Prevención de Tormentas de Reintentos (*Retry Storms*) y Observabilidad Limpia:** Se desactivaron los reintentos internos del cliente HTTP (`ClientRetryPolicy(maxRetries: 0)` con `NetworkTimeout` extendido) para delegar la resiliencia al 100% al motor durable de Restate, evitando multiplicar peticiones sobre un servidor de inferencia saturado. Adicionalmente, se filtraron los *stack traces* esperados de recuperación (`Restate.Invocation` a nivel `Warning`) para mantener una telemetría clara y enfocada en el progreso del agente.
 
 ---
 
